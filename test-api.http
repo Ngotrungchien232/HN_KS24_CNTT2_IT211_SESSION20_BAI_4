@@ -1,0 +1,68 @@
+### 1. Đăng nhập với tài khoản Sinh viên 1 (Hoạt động bình thường)
+POST http://localhost:8080/api/elearning/auth/login
+Content-Type: application/json
+
+{
+  "email": "student1@gmail.com",
+  "password": "123456"
+}
+
+> {%
+    client.global.set("access_token", response.body.accessToken);
+    client.global.set("refresh_token", response.body.refreshToken);
+%}
+
+###
+
+### 2. Xem tiến độ học tập (Yêu cầu Access Token)
+# Stream API sẽ lọc ra các khóa học tốt nghiệp: "Java Web Services" (ID 1) và "ReactJS Developer" (ID 3)
+# Tính tổng số bài đã hoàn thành: 31
+GET http://localhost:8080/api/elearning/study/my-progress
+Authorization: Bearer {{access_token}}
+
+###
+
+### 3. Nhận chứng chỉ khóa học đã hoàn thành (Khóa 1: Java Web Services)
+# Feign Client sẽ gửi request tới mock API nội bộ để tạo chứng chỉ thành công
+POST http://localhost:8080/api/elearning/study/1/claim-certificate
+Authorization: Bearer {{access_token}}
+
+###
+
+### 4. Nhận chứng chỉ khóa học CHƯA hoàn thành (Khóa 2: Spring Boot Microservices)
+# Sẽ ném ra CourseNotCompletedException và trả về lỗi 400 Bad Request
+POST http://localhost:8080/api/elearning/study/2/claim-certificate
+Authorization: Bearer {{access_token}}
+
+###
+
+### 5. Làm mới Access Token bằng Refresh Token
+POST http://localhost:8080/api/elearning/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "{{refresh_token}}"
+}
+
+> {%
+    client.global.set("new_access_token", response.body.accessToken);
+%}
+
+###
+
+### 6. Gọi API tiến độ học tập bằng Access Token mới
+GET http://localhost:8080/api/elearning/study/my-progress
+Authorization: Bearer {{new_access_token}}
+
+###
+
+### 7. Đăng xuất (Thu hồi toàn bộ Refresh Token của sinh viên trong DB)
+POST http://localhost:8080/api/elearning/auth/logout
+Authorization: Bearer {{new_access_token}}
+
+###
+
+### 8. Thử dùng lại Access Token đã đăng xuất để gọi API (Phải trả về 401 Unauthorized)
+# Do Filter kiểm tra Refresh Token tương ứng của Access Token này trong DB đã bị cập nhật is_revoked = true
+GET http://localhost:8080/api/elearning/study/my-progress
+Authorization: Bearer {{new_access_token}}
